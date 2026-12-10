@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: qwen-quantized-chatbot-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: local_ai_chatbot
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: MODEL_ID
+        value: Qwen/Qwen2.5-0.5B-Instruct
+      - key: ENABLE_CPU_INT8_QUANTIZATION
+        value: "true"
+      - key: LOAD_MODEL_ON_STARTUP
+        value: "true"
