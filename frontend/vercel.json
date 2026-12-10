@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node -e 'const fs=require(\"fs\"),raw=process.env.VITE_API_URL;if(raw){const u=raw.trim().replace(/\\/+$/,\"\");let c=fs.readFileSync(\"config.js\",\"utf8\").replace(/const DEFAULT_RENDER_API_URL = [^;]*;/,\"const DEFAULT_RENDER_API_URL = \"+JSON.stringify(u)+\";\");fs.writeFileSync(\"config.js\",c);}'",
+  "buildCommand": "node build.js",
   "outputDirectory": ".",
   "cleanUrls": true,
   "headers": [
