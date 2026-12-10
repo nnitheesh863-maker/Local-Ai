@@ -64,7 +64,9 @@
   function resolveInitialApiUrl() {
     const saved = localStorage.getItem(STORAGE_API_KEY);
     if (saved && saved.trim()) return normalizeBaseUrl(saved);
-    const configured = (window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) || "http://127.0.0.1:8000";
+    const configured =
+      (window.APP_CONFIG && (window.APP_CONFIG.API_BASE_URL || window.APP_CONFIG.VITE_API_URL)) ||
+      "http://127.0.0.1:8000";
     return normalizeBaseUrl(configured);
   }
 
