@@ -126,6 +126,12 @@
       } else if (data.model_status === "loading" || data.model_status === "uninitialized") {
         el.healthDot.classList.add("pulse-dot--loading");
         el.healthText.textContent = "Warming Model...";
+      } else if (data.model_status === "low_memory") {
+        el.healthDot.classList.add("pulse-dot--error");
+        el.healthText.textContent = "Low RAM (Needs 2GB)";
+        if (data.detail && data.detail.error) {
+          showError(data.detail.error);
+        }
       } else {
         el.healthDot.classList.add("pulse-dot--error");
         el.healthText.textContent = "Model Error";

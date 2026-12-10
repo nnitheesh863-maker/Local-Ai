@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
 from pathlib import Path
+import sys
 from threading import Lock, Thread
 import time
 from typing import Any
@@ -99,6 +101,37 @@ class QuantizedModelService:
         tokenizer.save_pretrained(str(quant_dir))
         return quant_dir
 
+    @staticmethod
+    def _get_linux_memory_limit_mb() -> int | None:
+        """Detect Linux container cgroup or host RAM in MB (returns None on non-Linux)."""
+        if not sys.platform.startswith("linux"):
+            return None
+
+        candidates: list[int] = []
+        for cgroup_path in (
+            "/sys/fs/cgroup/memory.max",
+            "/sys/fs/cgroup/memory/memory.limit_in_bytes",
+        ):
+            try:
+                raw = Path(cgroup_path).read_text(encoding="utf-8").strip()
+                if raw.isdigit():
+                    val_mb = int(raw) // (1024 * 1024)
+                    if 0 < val_mb < 1_000_000:
+                        candidates.append(val_mb)
+            except OSError:
+                pass
+
+        try:
+            for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    candidates.append(kb // 1024)
+                    break
+        except (OSError, ValueError, IndexError):
+            pass
+
+        return min(candidates) if candidates else None
+
     def load_model(self) -> None:
         with self._load_lock:
             if self.status == "ready" and self.chat_pipeline is not None:
@@ -108,6 +141,19 @@ class QuantizedModelService:
             self.error_message = None
             has_cuda = torch.cuda.is_available()
             self.device = "cuda" if has_cuda else "cpu"
+
+            # Prevent Render 512 MB Free/Starter OOM crash (502 Bad Gateway)
+            if not has_cuda:
+                mem_mb = self._get_linux_memory_limit_mb()
+                if mem_mb is not None and mem_mb < 1200:
+                    self.status = "low_memory"
+                    self.quantization_mode = "disabled (low RAM)"
+                    self.error_message = (
+                        f"Container RAM ({mem_mb} MB) is too low to load {settings.model_id} in PyTorch "
+                        "(requires >= 1500 MB). Upgrade Render to Standard (2 GB+ RAM) or run locally."
+                    )
+                    logger.warning(self.error_message)
+                    return
 
             try:
                 quant_dir = Path(settings.quantized_model_dir)
@@ -143,7 +189,7 @@ class QuantizedModelService:
 
                     model = AutoModelForCausalLM.from_pretrained(
                         source,
-                        torch_dtype=torch.float32,
+                        dtype=torch.float32,
                         low_cpu_mem_usage=True,
                     )
                     if settings.enable_cpu_int8_quantization:
@@ -154,6 +200,7 @@ class QuantizedModelService:
                                 {torch.nn.Linear},
                                 dtype=torch.qint8,
                             )
+                            gc.collect()
                             self.quantization_mode = "INT8 Dynamic (CPU)"
                         except Exception as quant_exc:
                             logger.warning(

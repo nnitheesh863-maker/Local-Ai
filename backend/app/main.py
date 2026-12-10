@@ -178,6 +178,9 @@ async def chat(payload: ChatRequest) -> ChatResponse:
             payload.max_new_tokens,
             payload.temperature,
         )
+    except RuntimeError as exc:
+        status_code = 503 if model_service.status in {"low_memory", "loading"} else 500
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Model inference failed: {exc}") from exc
 
