@@ -3,7 +3,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-PROJECT_ROOT = BASE_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -19,10 +18,11 @@ class Settings(BaseSettings):
     mongodb_uri: str = ""
     mongodb_db: str = "local_ai_chatbot"
 
-    # Model & quantization configuration
+    # Model & quantization configuration (aligned with model.py, quantize.py, run_model.py)
     model_id: str = "Qwen/Qwen2.5-0.5B-Instruct"
-    quantized_model_dir: str = str(PROJECT_ROOT / "quantized_model")
-    downloaded_model_dir: str = str(PROJECT_ROOT / "downloaded_model")
+    quantized_model_dir: str = str(BASE_DIR / "quantized_model")
+    downloaded_model_dir: str = str(BASE_DIR / "downloaded_model")
+    auto_download_model: bool = True
     use_4bit_quantization: bool = True
     enable_cpu_int8_quantization: bool = True
     load_model_on_startup: bool = True

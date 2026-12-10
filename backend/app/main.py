@@ -11,6 +11,7 @@ from .config import settings
 from .database import chat_repository
 from .model_service import model_service
 from .schemas import (
+    ChatMessage,
     ChatRequest,
     ChatResponse,
     ConversationCreate,
@@ -185,6 +186,6 @@ async def chat(payload: ChatRequest) -> ChatResponse:
 
     return ChatResponse(
         conversation=ConversationSummary(**updated_conv),
-        user_message=user_msg,
-        assistant_message=assistant_msg,
+        user_message=ChatMessage(**user_msg),
+        assistant_message=ChatMessage(**assistant_msg),
     )

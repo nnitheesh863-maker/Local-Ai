@@ -1,0 +1,15 @@
+# Secrets and environment files
+.env
+backend/.env
+
+# Python environments and caches
+.venv/
+backend/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Downloaded / quantized local model weights
+backend/downloaded_model/
+backend/quantized_model/
