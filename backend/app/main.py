@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import logging
+import sys
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -31,7 +32,10 @@ logging.basicConfig(
 async def lifespan(_app: FastAPI):
     chat_repository.connect()
     if settings.load_model_on_startup:
-        model_service.start_background_load()
+        if sys.platform == "win32":
+            model_service.load_model()
+        else:
+            model_service.start_background_load()
     yield
     chat_repository.close()
 
@@ -58,6 +62,11 @@ async def root() -> dict[str, str]:
         "health": "/health",
         "docs": "/docs",
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> Response:
+    return Response(status_code=204)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
@@ -136,11 +145,12 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
     conversation_id = payload.conversation_id
-    if conversation_id:
-        existing = await run_in_threadpool(chat_repository.get_conversation, conversation_id)
-        if existing is None:
-            raise HTTPException(status_code=404, detail="Conversation not found.")
-    else:
+    existing = (
+        await run_in_threadpool(chat_repository.get_conversation, conversation_id)
+        if conversation_id
+        else None
+    )
+    if existing is None:
         existing = await run_in_threadpool(
             chat_repository.create_conversation,
             None,
@@ -161,8 +171,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
     )
 
     try:
-        reply_text, meta = await run_in_threadpool(
-            model_service.generate_reply,
+        reply_text, meta = model_service.generate_reply(
             history,
             text,
             system_prompt,
